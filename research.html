@@ -53,17 +53,55 @@
   </nav>
 
   <main class="container" style="padding-top:40px; padding-bottom:60px;">
-    <h1 class="section-title shimmer-text" style="text-align:left; margin-bottom:4px;">งานวิจัย — ชุดโจทย์มาตรฐาน</h1>
-    <p class="section-sub" style="text-align:left; margin-bottom:24px;">ตั้งค่าห้องวิจัย สร้างชุดโจทย์ เปิด/ปิดให้นักเรียนทำ ดูความคืบหน้า และดาวน์โหลดข้อมูลวิจัย</p>
+    <h1 class="section-title shimmer-text" style="text-align:left; margin-bottom:4px;">งานวิจัย — ข้อมูลจากการเล่น CHALLENGE</h1>
+    <p class="section-sub" style="text-align:left; margin-bottom:24px;">เลือกห้องวิจัย กำหนดช่วงวิจัยและตารางสอน แล้วดาวน์โหลดข้อมูลวิจัยเป็น Excel</p>
 
     <div id="admin-gate" class="auth-note hidden" style="max-width:520px;"></div>
 
     <section id="admin-panel" class="panel hidden">
-      <!-- 1. settings -->
+      <!-- 1. research classes -->
       <div class="rs-section">
-        <h2>1. ตั้งค่า</h2>
-        <p class="rs-note">นักเรียนในห้องที่เลือกจะเข้าทำได้ที่ game24.tr.ac.th/test (มีปุ่มบอกในหน้า CHALLENGE) เฉพาะตอนที่ "เปิด" อยู่</p>
+        <h2>1. ห้องวิจัย</h2>
         <div class="rs-row" id="rs-classes">กำลังโหลดรายชื่อห้อง...</div>
+        <div class="rs-row">
+          <button id="rs-save-classes" class="btn btn-primary btn-sm" type="button">บันทึกห้องวิจัย</button>
+        </div>
+      </div>
+
+      <!-- 2. Challenge export -->
+      <div class="rs-section">
+        <h2>2. ดาวน์โหลดข้อมูลวิจัย</h2>
+        <p class="rs-note">ข้อมูลมาจากการเล่น CHALLENGE ตามปกติ · ใช้รหัสวิจัย (S001, S002…) แทนชื่อ · แผ่น "รหัส-ชื่อ (ลับ)" ให้เก็บไว้เอง ไม่ต้องแนบในรายงาน</p>
+        <div class="rs-row">
+          <label>เริ่มวิจัย <input type="date" id="cx-start"></label>
+          <label>สิ้นสุด <input type="date" id="cx-end"></label>
+        </div>
+        <div class="rs-row" style="align-items:flex-start;">
+          <label style="flex-direction:column; align-items:flex-start; width:100%;">ตารางสอนห้องวิจัย (ใช้แยกการเล่นในคาบกับนอกคาบ)
+            <input type="text" id="cx-timetable" placeholder="เช่น จ 09:30-10:20, พ 13:00-13:50" style="width:100%; max-width:460px;">
+          </label>
+        </div>
+        <p class="rs-note" id="cx-timetable-note"></p>
+        <div class="rs-row">
+          <label><input type="checkbox" id="cx-only-class"> นับเฉพาะการเล่นในคาบ</label>
+          <label>เลเวล
+            <select id="cx-level">
+              <option value="">ทุกเลเวล</option>
+              <option value="1">เฉพาะเลเวล 1 (ไม่จับเวลา)</option>
+              <option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option>
+              <option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option>
+            </select>
+          </label>
+        </div>
+        <p class="rs-note">ตัวเลือก "เฉพาะในคาบ" และ "เลเวล" มีผลกับแผ่นสรุป (ก่อน-หลัง, รายสัปดาห์) · แผ่น "ทุกข้อที่เล่น (ดิบ)" มีครบทุกข้อเสมอ</p>
+        <button id="cx-export" class="btn btn-primary btn-sm" type="button">⬇ ดาวน์โหลด Excel ข้อมูลวิจัย</button>
+      </div>
+
+      <details class="rs-section">
+        <summary style="cursor:pointer; opacity:.8;">ชุดโจทย์มาตรฐาน (ไม่ได้ใช้ในแบบ CHALLENGE อย่างเดียว)</summary>
+      <div class="rs-section" style="margin-top:14px;">
+        <h2>ตั้งค่าแบบทดสอบ</h2>
+        <p class="rs-note">นักเรียนในห้องวิจัยจะเข้าทำได้ที่ game24.tr.ac.th/test เฉพาะตอนที่ "เปิด" อยู่ · ต้อง deploy Edge Function research-test ก่อน</p>
         <div class="rs-row">
           <label>ครั้งที่
             <select id="rs-sitting">
@@ -83,7 +121,7 @@
 
       <!-- 2. item set -->
       <div class="rs-section">
-        <h2>2. ชุดโจทย์มาตรฐาน</h2>
+        <h2>ชุดโจทย์</h2>
         <p class="rs-note">ใช้ชุดเดียวกันทั้ง 3 ครั้ง (ลำดับข้อสุ่มต่างกันในแต่ละคน) · แบ่งง่าย/ปานกลาง/ยากเท่าๆ กันตามจำนวนวิธีทำ 24 · เปลี่ยนชุดได้จนกว่าจะมีนักเรียนเริ่มทำ</p>
         <div class="rs-row">
           <label>จำนวนข้อ <input type="number" id="rs-count" min="3" max="30" value="15"></label>
@@ -96,7 +134,7 @@
 
       <!-- 3. progress -->
       <div class="rs-section">
-        <h2>3. ความคืบหน้า</h2>
+        <h2>ความคืบหน้า</h2>
         <div class="rs-row">
           <button id="rs-refresh" class="btn btn-ghost btn-sm" type="button">↻ โหลดใหม่</button>
           <span id="rs-progress-note" class="admin-count"></span>
@@ -106,10 +144,11 @@
 
       <!-- 4. export -->
       <div class="rs-section">
-        <h2>4. ดาวน์โหลดข้อมูลวิจัย</h2>
+        <h2>ดาวน์โหลดผลแบบทดสอบ</h2>
         <p class="rs-note">ไฟล์ Excel ใช้รหัสวิจัย (S001, S002…) แทนชื่อ · แผ่น "รหัส-ชื่อ (ลับ)" ให้เก็บไว้เอง ไม่ต้องแนบในรายงาน</p>
         <button id="rs-export" class="btn btn-primary btn-sm" type="button">⬇ ดาวน์โหลด Excel ข้อมูลวิจัย</button>
       </div>
+      </details>
     </section>
   </main>
 
@@ -122,7 +161,7 @@
   <script src="js/ui.js"></script>
   <script src="js/auth.js?v=6"></script>
   <script src="js/admin.js?v=3"></script>
-  <script src="js/research-admin.js?v=1"></script>
+  <script src="js/research-admin.js?v=2"></script>
   <script>
     UI24.initNav();
     Auth24.renderNavAuthState();
@@ -171,6 +210,56 @@
       }
 
       $('rs-save').addEventListener('click', () => save(readForm(), 'บันทึกแล้ว'));
+      $('rs-save-classes').addEventListener('click', () => save({ classrooms: readForm().classrooms }, 'บันทึกห้องวิจัยแล้ว'));
+
+      // ---------- Challenge export (form remembered in this browser) ----------
+      const CX_KEY = 'game24-research-export';
+      let saved = {};
+      try { saved = JSON.parse(localStorage.getItem(CX_KEY) || '{}'); } catch (e) { saved = {}; }
+      const todayStr = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+      $('cx-start').value = saved.start || todayStr;
+      $('cx-end').value = saved.end || todayStr;
+      $('cx-timetable').value = saved.timetable || '';
+      $('cx-only-class').checked = !!saved.onlyClass;
+      $('cx-level').value = saved.level || '';
+      const DAY_TH = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
+      const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+      function showTimetable() {
+        const slots = Research24.parseTimetable($('cx-timetable').value);
+        $('cx-timetable-note').textContent = slots.length
+          ? 'อ่านได้: ' + slots.map(s => `${DAY_TH[s.day]} ${hhmm(s.from)}–${hhmm(s.to)}`).join(', ')
+          : $('cx-timetable').value.trim()
+            ? 'อ่านไม่ออก — พิมพ์แบบ จ 09:30-10:20 คั่นแต่ละคาบด้วย ,'
+            : 'ยังไม่ได้ใส่ตารางสอน (ทุกข้อจะนับเป็นนอกคาบ)';
+      }
+      $('cx-timetable').addEventListener('input', showTimetable);
+      showTimetable();
+
+      $('cx-export').addEventListener('click', async () => {
+        const opts = {
+          start: $('cx-start').value,
+          end: $('cx-end').value,
+          timetable: $('cx-timetable').value,
+          onlyClass: $('cx-only-class').checked,
+          level: $('cx-level').value
+        };
+        if (!opts.start || !opts.end || opts.end < opts.start) return alert('ใส่วันเริ่มและวันสิ้นสุดให้ถูกต้อง');
+        try { localStorage.setItem(CX_KEY, JSON.stringify(opts)); } catch (e) { /* not essential */ }
+        const btn = $('cx-export');
+        const label = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'กำลังเตรียมไฟล์...';
+        try {
+          const n = await Research24.exportChallengeXlsx(config.classrooms, opts);
+          if (!n) alert('ยังไม่ได้บันทึกห้องวิจัย (ข้อ 1)');
+        } catch (e) {
+          console.error(e);
+          alert('ดาวน์โหลดไม่สำเร็จ');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = label;
+        }
+      });
       $('rs-toggle').addEventListener('click', async () => {
         const form = readForm();
         if (!config.is_open) {

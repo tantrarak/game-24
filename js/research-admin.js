@@ -277,7 +277,233 @@
     return students.length;
   }
 
+  // ---------- Challenge-only research export ----------
+  // Research data straight from normal Challenge play, no separate test.
+  // Measures chosen to avoid the traps of raw game scores:
+  //   first-try correct  — solved with no wrong answer first (retries
+  //                        up to 8 would otherwise count as "correct")
+  //   difficulty         — every puzzle rated easy/medium/hard, and an
+  //                        adjusted accuracy that weights the bands equally
+  //   skipped            — rounds left unanswered, so skipping hard ones
+  //                        is visible instead of hidden
+  //   level / time limit — higher levels give less time per puzzle
+  //   in class / outside — from the class timetable the teacher enters
+
+  const DAYS = { 'อา': 0, 'จ': 1, 'อ': 2, 'พ': 3, 'พฤ': 4, 'ศ': 5, 'ส': 6 };
+  const LEVEL_TIME = { 1: 0, 2: 90, 3: 75, 4: 60, 5: 45, 6: 35, 7: 25, 8: 18, 9: 12 };
+
+  // "จ 09:30-10:20, พ 13:00-13:50" → [{day, from, to}] (minutes)
+  function parseTimetable(text) {
+    const slots = [];
+    for (const part of String(text || '').split(/[,\n;]+/)) {
+      const m = part.trim().match(/^(อา|พฤ|จ|อ|พ|ศ|ส)\.?\s*(\d{1,2})[:.](\d{2})\s*[-–]\s*(\d{1,2})[:.](\d{2})$/);
+      if (!m) continue;
+      slots.push({ day: DAYS[m[1]], from: +m[2] * 60 + +m[3], to: +m[4] * 60 + +m[5] });
+    }
+    return slots;
+  }
+
+  // Thailand local time parts of an ISO timestamp.
+  function bkk(iso) {
+    const d = new Date(new Date(iso).getTime() + 7 * 3600 * 1000);
+    return { day: d.getUTCDay(), min: d.getUTCHours() * 60 + d.getUTCMinutes(), date: d.toISOString().slice(0, 10) };
+  }
+
+  const inClass = (iso, slots) => {
+    const t = bkk(iso);
+    return slots.some(s => s.day === t.day && t.min >= s.from && t.min <= s.to);
+  };
+
+  const median = list => {
+    if (!list.length) return '';
+    const a = [...list].sort((x, y) => x - y);
+    const m = Math.floor(a.length / 2);
+    return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+  };
+
+  // Accuracy, first-try accuracy, and difficulty-adjusted first-try
+  // accuracy (mean of the easy/medium/hard rates, each band needing at
+  // least 3 answered rounds) for a list of rounds.
+  function measure(list) {
+    const answered = list.filter(r => r.status !== 'skip' && r.status !== 'ended');
+    const first = answered.filter(r => r.firstTry);
+    const bands = {};
+    for (const r of answered) {
+      const b = (bands[r.difficulty] = bands[r.difficulty] || { n: 0, c: 0 });
+      b.n++;
+      if (r.firstTry) b.c++;
+    }
+    const rates = ['easy', 'medium', 'hard'].filter(k => bands[k] && bands[k].n >= 3).map(k => bands[k].c / bands[k].n);
+    const solveSecs = list.filter(r => r.solved).map(r => r.seconds);
+    const band = k => (bands[k] ? pct(bands[k].c, bands[k].n) : '');
+    return {
+      played: list.length,
+      answered: answered.length,
+      firstTry: first.length,
+      firstPct: pct(first.length, answered.length),
+      adjPct: rates.length === 3 ? Math.round((rates.reduce((a, b) => a + b, 0) / 3) * 1000) / 10 : '',
+      easy: band('easy'),
+      medium: band('medium'),
+      hard: band('hard'),
+      skipped: list.filter(r => r.status === 'skip').length,
+      skipPct: pct(list.filter(r => r.status === 'skip').length, list.length),
+      medianSecs: solveSecs.length ? Math.round(median(solveSecs) * 10) / 10 : '',
+      days: new Set(list.map(r => r.date)).size
+    };
+  }
+
+  // opts: { start: 'YYYY-MM-DD', end: 'YYYY-MM-DD', timetable: text,
+  //         onlyClass: bool, level: '' | '1'..'9' }
+  async function exportChallengeXlsx(classrooms, opts) {
+    const [XLSX, students, diff] = await Promise.all([loadSheetJs(), getResearchStudents(classrooms), getDifficultyMap()]);
+    if (!students.length) return 0;
+    const ids = students.map(s => s.id);
+    const byId = new Map(students.map(s => [s.id, s]));
+    const slots = parseTimetable(opts.timetable);
+    const startMs = Date.parse(`${opts.start}T00:00:00+07:00`);
+    const endMs = Date.parse(`${opts.end}T23:59:59+07:00`);
+
+    const [rawRounds, attempts] = await Promise.all([
+      fetchAllRows(() =>
+        sb.from('rounds').select('id, user_id, session_id, level, numbers, correct, used, wrong_attempts, created_at, answered_at')
+          .in('user_id', ids).gte('created_at', new Date(startMs).toISOString()).lte('created_at', new Date(endMs).toISOString())
+          .order('created_at')
+      ),
+      fetchAllRows(() =>
+        sb.from('round_attempts').select('user_id, round_id, expression, value, outcome, error_code, ms_since_issued, created_at')
+          .in('user_id', ids).gte('created_at', new Date(startMs).toISOString()).lte('created_at', new Date(endMs).toISOString())
+          .order('created_at')
+      )
+    ]);
+
+    // The last round of a session left unanswered = the game ended there
+    // (time up / closed); any other unanswered round = skipped.
+    const lastOfSession = new Map();
+    for (const r of rawRounds) lastOfSession.set(r.session_id, r.id);
+
+    const rounds = rawRounds.map(r => {
+      const d = diff.get(sortKey(r.numbers)) || {};
+      const t = bkk(r.created_at);
+      // tried at least once (wrong tries count even if they then skipped)
+      const answered = !!r.answered_at || r.used || (r.wrong_attempts || 0) > 0;
+      const status = r.correct ? 'solved' : answered ? 'failed' : lastOfSession.get(r.session_id) === r.id ? 'ended' : 'skip';
+      return {
+        ...r,
+        difficulty: d.difficulty || '',
+        solutions: d.solution_count ?? '',
+        week: Math.floor((Date.parse(`${t.date}T00:00:00+07:00`) - startMs) / (7 * 86400000)) + 1,
+        date: t.date,
+        inClass: inClass(r.created_at, slots),
+        status,
+        solved: !!r.correct,
+        firstTry: !!r.correct && (r.wrong_attempts || 0) === 0,
+        seconds: r.answered_at ? (new Date(r.answered_at) - new Date(r.created_at)) / 1000 : null
+      };
+    });
+    const weeks = Math.max(1, Math.floor((endMs - startMs) / (7 * 86400000)) + 1);
+    const STATUS_TH = { solved: 'ตอบถูก', failed: 'ตอบผิด ไม่ได้คำตอบ', skip: 'ข้าม', ended: 'จบเกมที่ข้อนี้' };
+
+    // filtered view used for the weekly / before-after sheets
+    const counted = rounds.filter(r => (!opts.onlyClass || r.inClass) && (!opts.level || String(r.level) === String(opts.level)));
+    const filterNote = [
+      `ช่วงวิจัย ${opts.start} ถึง ${opts.end} (${weeks} สัปดาห์)`,
+      opts.onlyClass ? 'นับเฉพาะการเล่นในคาบ' : 'นับทั้งในคาบและนอกคาบ',
+      opts.level ? `เฉพาะเลเวล ${opts.level}` : 'ทุกเลเวล'
+    ].join(' · ');
+
+    // 1) every round (raw, unfiltered)
+    const raw = [['รหัสวิจัย', 'ห้อง', 'วันที่', 'เวลา', 'สัปดาห์ที่', 'ในคาบ (1/0)', 'เลเวล', 'เวลาจำกัด (วินาที)', 'ตัวเลข', 'ความยาก',
+      'จำนวนวิธีทำ', 'ผล', 'ถูกครั้งแรก (1/0)', 'ถูกในที่สุด (1/0)', 'ตอบผิดก่อน (ครั้ง)', 'เวลาที่ใช้ (วินาที)']];
+    for (const r of rounds) {
+      const s = byId.get(r.user_id);
+      const t = bkk(r.created_at);
+      const hm = `${String(Math.floor(t.min / 60)).padStart(2, '0')}:${String(t.min % 60).padStart(2, '0')}`;
+      raw.push([s.code, s.classroom, r.date, hm, r.week, r.inClass ? 1 : 0, r.level, LEVEL_TIME[r.level] || 'ไม่จับเวลา', r.numbers.join(' '),
+        DIFF_TH[r.difficulty] || '', r.solutions, STATUS_TH[r.status], r.firstTry ? 1 : 0, r.solved ? 1 : 0, r.wrong_attempts || 0,
+        r.seconds == null ? '' : Math.round(r.seconds * 10) / 10]);
+    }
+
+    const MEASURE_HEAD = ['ข้อที่ได้', 'ข้อที่ตอบ', 'ถูกครั้งแรก', '% ถูกครั้งแรก', '% ถูกครั้งแรก (ปรับความยาก)',
+      '% ถูก ข้อง่าย', '% ถูก ข้อปานกลาง', '% ถูก ข้อยาก', 'ข้าม (ข้อ)', '% ข้าม', 'เวลากลางที่ใช้ข้อที่ถูก (วินาที)', 'จำนวนวันที่เล่น'];
+    const measureRow = m => [m.played, m.answered, m.firstTry, m.firstPct, m.adjPct, m.easy, m.medium, m.hard, m.skipped, m.skipPct, m.medianSecs, m.days];
+    const groupBy = (list, key) => {
+      const g = new Map();
+      for (const r of list) {
+        const k = key(r);
+        if (!g.has(k)) g.set(k, []);
+        g.get(k).push(r);
+      }
+      return g;
+    };
+
+    // 2) per student per week
+    const weekly = [[filterNote], ['รหัสวิจัย', 'ห้อง', 'สัปดาห์ที่', ...MEASURE_HEAD]];
+    const perStudent = groupBy(counted, r => r.user_id);
+    for (const s of students) {
+      const byWeek = groupBy(perStudent.get(s.id) || [], r => r.week);
+      for (let w = 1; w <= weeks; w++) weekly.push([s.code, s.classroom, w, ...measureRow(measure(byWeek.get(w) || []))]);
+    }
+
+    // 3) before / after: first two weeks vs last two weeks (paired t-test)
+    const span = Math.min(2, Math.floor(weeks / 2)) || 1;
+    const prePost = [[filterNote + ` · ช่วงแรก = สัปดาห์ 1–${span} · ช่วงหลัง = สัปดาห์ ${weeks - span + 1}–${weeks}`],
+      ['รหัสวิจัย', 'ห้อง', ...MEASURE_HEAD.map(h => `ช่วงแรก: ${h}`), ...MEASURE_HEAD.map(h => `ช่วงหลัง: ${h}`)]];
+    for (const s of students) {
+      const mine = perStudent.get(s.id) || [];
+      const pre = measure(mine.filter(r => r.week <= span));
+      const post = measure(mine.filter(r => r.week > weeks - span));
+      prePost.push([s.code, s.classroom, ...measureRow(pre), ...measureRow(post)]);
+    }
+
+    // 4) whole class per week (for the learning-curve graph)
+    const classWeek = [[filterNote], ['สัปดาห์ที่', 'จำนวนนักเรียนที่เล่น', ...MEASURE_HEAD]];
+    const byWeekAll = groupBy(counted, r => r.week);
+    for (let w = 1; w <= weeks; w++) {
+      const list = byWeekAll.get(w) || [];
+      classWeek.push([w, new Set(list.map(r => r.user_id)).size, ...measureRow(measure(list))]);
+    }
+
+    // 5) in class vs outside, per student (amount of play = "dosage")
+    const dose = [['รหัสวิจัย', 'ห้อง', 'ข้อที่เล่นในคาบ', 'ข้อที่เล่นนอกคาบ', 'วันที่เข้าเล่นนอกคาบ', '% ถูกครั้งแรก ในคาบ', '% ถูกครั้งแรก นอกคาบ']];
+    const allBy = groupBy(rounds, r => r.user_id);
+    for (const s of students) {
+      const mine = allBy.get(s.id) || [];
+      const a = measure(mine.filter(r => r.inClass));
+      const b = measure(mine.filter(r => !r.inClass));
+      dose.push([s.code, s.classroom, a.played, b.played, b.days, a.firstPct, b.firstPct]);
+    }
+
+    // 6) every expression typed (error analysis)
+    const numsOf = new Map(rawRounds.map(r => [r.id, r.numbers]));
+    const exprRows = [['รหัสวิจัย', 'ห้อง', 'วันเวลา', 'ตัวเลข', 'ความยาก', 'นิพจน์', 'ค่าที่ได้', 'ผล', 'สาเหตุ (ถ้าคำนวณไม่ได้)', 'เวลาตั้งแต่ได้โจทย์ (วินาที)']];
+    for (const a of attempts) {
+      const s = byId.get(a.user_id);
+      const nums = numsOf.get(a.round_id) || [];
+      const dd = diff.get(sortKey(nums)) || {};
+      exprRows.push([s.code, s.classroom, thDateTime(a.created_at), nums.join(' '), DIFF_TH[dd.difficulty] || '',
+        a.expression, a.value ?? '', OUTCOME_TH[a.outcome] || a.outcome, a.error_code || '', secs(a.ms_since_issued)]);
+    }
+
+    // 7) code → name key, kept apart so the data sheets stay anonymous
+    const keyRows = [['รหัสวิจัย', 'ห้อง', 'เลขประจำตัว', 'ชื่อ-นามสกุล']];
+    for (const s of students) keyRows.push([s.code, s.classroom, s.student_id || '', s.name]);
+
+    const wb = XLSX.utils.book_new();
+    const add = (name, rows) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), name);
+    add('ก่อน-หลัง รายคน', prePost);
+    add('รายสัปดาห์ รายคน', weekly);
+    add('รายสัปดาห์ ทั้งห้อง', classWeek);
+    add('ในคาบ-นอกคาบ', dose);
+    add('ทุกข้อที่เล่น (ดิบ)', raw);
+    add('นิพจน์ที่พิมพ์', exprRows);
+    add('รหัส-ชื่อ (ลับ)', keyRows);
+    XLSX.writeFile(wb, `game24-research-challenge-${opts.start}_${opts.end}.xlsx`);
+    return students.length;
+  }
+
   global.Research24 = {
+    exportChallengeXlsx,
+    parseTimetable,
     SITTINGS,
     DIFF_TH,
     getConfig,
