@@ -133,6 +133,20 @@ function evaluateTokens(tokens: Token[]): number {
   return value;
 }
 
+// Readable form of the submitted tokens for the round_attempts research
+// log, e.g. "(8÷(3−8÷3))". Only ever stored, never evaluated.
+function tokensToText(tokens: Token[]): string {
+  const symbols: Record<string, string> = { '*': '×', '/': '÷', '-': '−', sqrt: '√' };
+  return tokens
+    .slice(0, MAX_TOKENS)
+    .map(t => {
+      const v = String(t?.value ?? '?');
+      return symbols[v] ?? v;
+    })
+    .join('')
+    .slice(0, 200);
+}
+
 function isTwentyFour(value: number): boolean {
   return Math.abs(value - TARGET) < EPS;
 }
@@ -204,11 +218,13 @@ Deno.serve(async req => {
       submittedNums.length === issuedNums.length && submittedNums.every((n, i) => n === issuedNums[i]);
 
     let result: number | null = null;
+    let errorCode: string | null = numbersMatch ? null : 'NUMBERS_MISMATCH';
     if (numbersMatch) {
       try {
         result = evaluateTokens(tokens);
-      } catch {
+      } catch (e) {
         result = null;
+        errorCode = e instanceof Error ? e.message : 'INVALID';
       }
     }
     const correct = numbersMatch && result !== null && isTwentyFour(result);
@@ -219,7 +235,24 @@ Deno.serve(async req => {
     // new-round refuses to continue a timed-out session).
     const limitMs = (LEVEL_TIME_SECONDS[round.level] ?? 0) * 1000;
     const sinceIssuedMs = Date.now() - new Date(round.created_at).getTime();
-    if (limitMs > 0 && sinceIssuedMs > limitMs + TIME_GRACE_MS) {
+    const timeUp = limitMs > 0 && sinceIssuedMs > limitMs + TIME_GRACE_MS;
+
+    // Research log: every submitted expression, right or wrong (see
+    // round_attempts in schema.sql). A logging failure must never break
+    // the game, so its error is only printed to the function's logs.
+    const { error: logErr } = await adminClient.from('round_attempts').insert({
+      round_id: round.id,
+      user_id: user.id,
+      session_id: round.session_id,
+      expression: tokensToText(tokens),
+      value: result !== null && Number.isFinite(result) ? result : null,
+      outcome: timeUp ? 'time_up' : correct ? 'correct' : result === null ? 'invalid' : 'wrong',
+      error_code: errorCode,
+      ms_since_issued: Math.min(sinceIssuedMs, 2147483647)
+    });
+    if (logErr) console.error('round_attempts insert failed', logErr.message);
+
+    if (timeUp) {
       await adminClient
         .from('rounds')
         .update({ used: true, correct: false, answered_at: new Date().toISOString() })
