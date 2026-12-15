@@ -576,6 +576,118 @@ cross join public.app_settings st
 where s.season = st.current_season
 group by s.user_id;
 
+
+-- ============================================================
+-- RESEARCH TEST (2026-12-15)
+-- A fixed set of standard puzzles ("ชุดโจทย์มาตรฐาน") that the research
+-- classes sit 3 times (weeks 1, 4, 8) in place of a paper pre/post test.
+-- Admins set it up on research.html; students sit it on test.html; the
+-- research-test Edge Function issues items and checks answers, so the
+-- browser never decides what's correct.
+-- ============================================================
+
+-- research_config: singleton, like app_settings.
+--   classrooms     which classes may sit the test (e.g. {G.6/1,G.6/2})
+--   is_open        students can only sit it while this is true
+--   sitting_no     1, 2 or 3 — which sitting answers are filed under
+--   time_per_item  seconds per puzzle, 0 = untimed
+create table if not exists public.research_config (
+  id boolean primary key default true,
+  classrooms text[] not null default '{}',
+  is_open boolean not null default false,
+  sitting_no int not null default 1 check (sitting_no between 1 and 3),
+  time_per_item int not null default 60 check (time_per_item between 0 and 600),
+  updated_at timestamptz not null default now(),
+  constraint research_config_singleton check (id)
+);
+
+insert into public.research_config (id) values (true) on conflict (id) do nothing;
+
+alter table public.research_config enable row level security;
+
+-- Students read it to see whether a test is waiting for their class.
+drop policy if exists "research_config readable by signed-in users" on public.research_config;
+create policy "research_config readable by signed-in users"
+  on public.research_config for select
+  to authenticated
+  using (true);
+
+drop policy if exists "admins can update research_config" on public.research_config;
+create policy "admins can update research_config"
+  on public.research_config for update
+  using (public.is_admin(auth.uid()));
+
+-- research_items: the standard puzzles. Admin-only; students only ever
+-- see an item's numbers when research-test issues it to them.
+create table if not exists public.research_items (
+  id int generated always as identity primary key,
+  position int not null,
+  numbers int[] not null check (array_length(numbers, 1) = 4),
+  created_at timestamptz not null default now()
+);
+
+alter table public.research_items enable row level security;
+
+drop policy if exists "admins manage research_items" on public.research_items;
+create policy "admins manage research_items"
+  on public.research_items for all
+  using (public.is_admin(auth.uid()))
+  with check (public.is_admin(auth.uid()));
+
+-- research_answers: one row per (student, sitting, item). Created when
+-- the item is issued, filled in when answered. One try per item — this
+-- is a measurement, not practice, so there are no retries and no
+-- right/wrong feedback until the end.
+--   outcome: correct | wrong | invalid | skip | time_up
+-- item_id is ON DELETE RESTRICT: once anyone has answered, the item set
+-- can't be swapped out from under the data.
+create table if not exists public.research_answers (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  sitting_no int not null check (sitting_no between 1 and 3),
+  item_id int not null references public.research_items(id) on delete restrict,
+  numbers int[] not null,
+  item_order int not null,
+  time_limit_s int not null,
+  issued_at timestamptz not null default now(),
+  answered_at timestamptz,
+  expression text,
+  value double precision,
+  outcome text check (outcome in ('correct', 'wrong', 'invalid', 'skip', 'time_up')),
+  error_code text,
+  ms_taken int,
+  unique (user_id, sitting_no, item_id)
+);
+
+alter table public.research_answers enable row level security;
+
+drop policy if exists "admins can read research_answers" on public.research_answers;
+create policy "admins can read research_answers"
+  on public.research_answers for select
+  using (public.is_admin(auth.uid()));
+
+-- lets an admin clear a student's sitting so they can redo it
+drop policy if exists "admins can delete research_answers" on public.research_answers;
+create policy "admins can delete research_answers"
+  on public.research_answers for delete
+  using (public.is_admin(auth.uid()));
+
+-- Admins read the in-game data for the research export (students still
+-- have no access to any of these).
+drop policy if exists "admins can read rounds" on public.rounds;
+create policy "admins can read rounds"
+  on public.rounds for select
+  using (public.is_admin(auth.uid()));
+
+drop policy if exists "admins can read round_attempts" on public.round_attempts;
+create policy "admins can read round_attempts"
+  on public.round_attempts for select
+  using (public.is_admin(auth.uid()));
+
+drop policy if exists "admins can read puzzle_difficulty" on public.puzzle_difficulty;
+create policy "admins can read puzzle_difficulty"
+  on public.puzzle_difficulty for select
+  using (public.is_admin(auth.uid()));
 -- ============================================================
 -- First admin: after your own account has registered once through
 -- register.html, run this (replace the email) to promote it:

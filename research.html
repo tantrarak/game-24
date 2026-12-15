@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>งานวิจัย — GAME24 ONLINE</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/png" href="assets/favicon-32.png?v=3">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Mitr:wght@400;500;600&family=Prompt:wght@400;600&display=swap">
+<link rel="stylesheet" href="css/style.css?v=2">
+<link rel="stylesheet" href="css/responsive.css?v=2">
+<link rel="stylesheet" href="css/fantasy.css?v=5">
+<link rel="stylesheet" href="css/jewel.css?v=13">
+<style>
+  .rs-section { margin-bottom: 22px; }
+  .rs-section h2 { font-size: 1.15rem; margin: 0 0 6px; }
+  .rs-note { opacity: .8; font-size: .9rem; margin: 0 0 12px; }
+  .rs-row { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-bottom: 12px; }
+  .rs-row label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+  .rs-row input[type=number] { width: 80px; }
+  .rs-status { padding: 4px 12px; border-radius: 999px; font-weight: 600; }
+  .rs-status.open { background: #1f7a3a; color: #fff; }
+  .rs-status.closed { background: #6b2a2a; color: #fff; }
+  .rs-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .rs-item { border: 1px solid rgba(255,255,255,.25); border-radius: 10px; padding: 8px 10px; }
+  .rs-item b { font-size: 1.15rem; letter-spacing: 2px; }
+  .rs-item small { display: block; opacity: .8; }
+  .rs-easy { border-left: 5px solid #3fbf6a; }
+  .rs-medium { border-left: 5px solid #e0b030; }
+  .rs-hard { border-left: 5px solid #e05050; }
+  .rs-table-wrap { overflow-x: auto; }
+  .rs-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  .rs-table th, .rs-table td { padding: 6px 8px; border-bottom: 1px solid rgba(255,255,255,.15); text-align: left; white-space: nowrap; }
+  .rs-table td.num { text-align: center; }
+  .rs-reset { background: none; border: none; color: inherit; opacity: .6; cursor: pointer; font-size: .8rem; }
+  .rs-reset:hover { opacity: 1; text-decoration: underline; }
+</style>
+</head>
+<body>
+  <nav class="site-nav">
+    <div class="nav-inner">
+      <a href="./" class="brand"><img src="assets/logo-64.png?v=3" alt="TANTRARAK SCHOOL" class="brand-logo"><span class="brand-textstack"><span class="brand-title">GAME<span>24</span></span><span class="brand-subtitle">TANTRARAK SCHOOL</span></span></a>
+      <button class="nav-toggle" aria-label="เมนู"><span></span><span></span><span></span></button>
+      <ul class="nav-menu">
+        <li><a href="./">หน้าหลัก</a></li>
+        <li><a href="admin">ADMIN</a></li>
+        <li><a href="challenge">CHALLENGE</a></li>
+        <li><a href="login">LOGIN</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <main class="container" style="padding-top:40px; padding-bottom:60px;">
+    <h1 class="section-title shimmer-text" style="text-align:left; margin-bottom:4px;">งานวิจัย — ชุดโจทย์มาตรฐาน</h1>
+    <p class="section-sub" style="text-align:left; margin-bottom:24px;">ตั้งค่าห้องวิจัย สร้างชุดโจทย์ เปิด/ปิดให้นักเรียนทำ ดูความคืบหน้า และดาวน์โหลดข้อมูลวิจัย</p>
+
+    <div id="admin-gate" class="auth-note hidden" style="max-width:520px;"></div>
+
+    <section id="admin-panel" class="panel hidden">
+      <!-- 1. settings -->
+      <div class="rs-section">
+        <h2>1. ตั้งค่า</h2>
+        <p class="rs-note">นักเรียนในห้องที่เลือกจะเข้าทำได้ที่ game24.tr.ac.th/test (มีปุ่มบอกในหน้า CHALLENGE) เฉพาะตอนที่ "เปิด" อยู่</p>
+        <div class="rs-row" id="rs-classes">กำลังโหลดรายชื่อห้อง...</div>
+        <div class="rs-row">
+          <label>ครั้งที่
+            <select id="rs-sitting">
+              <option value="1">1 (สัปดาห์ที่ 1)</option>
+              <option value="2">2 (สัปดาห์ที่ 4)</option>
+              <option value="3">3 (สัปดาห์ที่ 8)</option>
+            </select>
+          </label>
+          <label>เวลาต่อข้อ <input type="number" id="rs-time" min="0" max="600" step="5"> วินาที (0 = ไม่จับเวลา)</label>
+        </div>
+        <div class="rs-row">
+          <span>สถานะ: <span id="rs-status" class="rs-status closed">ปิด</span></span>
+          <button id="rs-save" class="btn btn-primary btn-sm" type="button">บันทึกการตั้งค่า</button>
+          <button id="rs-toggle" class="btn btn-outline btn-sm" type="button">เปิดให้ทำ</button>
+        </div>
+      </div>
+
+      <!-- 2. item set -->
+      <div class="rs-section">
+        <h2>2. ชุดโจทย์มาตรฐาน</h2>
+        <p class="rs-note">ใช้ชุดเดียวกันทั้ง 3 ครั้ง (ลำดับข้อสุ่มต่างกันในแต่ละคน) · แบ่งง่าย/ปานกลาง/ยากเท่าๆ กันตามจำนวนวิธีทำ 24 · เปลี่ยนชุดได้จนกว่าจะมีนักเรียนเริ่มทำ</p>
+        <div class="rs-row">
+          <label>จำนวนข้อ <input type="number" id="rs-count" min="3" max="30" value="15"></label>
+          <button id="rs-generate" class="btn btn-outline btn-sm" type="button">🎲 สุ่มชุดใหม่</button>
+          <button id="rs-save-items" class="btn btn-primary btn-sm hidden" type="button">💾 ใช้ชุดนี้</button>
+          <span id="rs-items-note" class="admin-count"></span>
+        </div>
+        <div id="rs-items" class="rs-items"></div>
+      </div>
+
+      <!-- 3. progress -->
+      <div class="rs-section">
+        <h2>3. ความคืบหน้า</h2>
+        <div class="rs-row">
+          <button id="rs-refresh" class="btn btn-ghost btn-sm" type="button">↻ โหลดใหม่</button>
+          <span id="rs-progress-note" class="admin-count"></span>
+        </div>
+        <div class="rs-table-wrap"><table class="rs-table" id="rs-progress"></table></div>
+      </div>
+
+      <!-- 4. export -->
+      <div class="rs-section">
+        <h2>4. ดาวน์โหลดข้อมูลวิจัย</h2>
+        <p class="rs-note">ไฟล์ Excel ใช้รหัสวิจัย (S001, S002…) แทนชื่อ · แผ่น "รหัส-ชื่อ (ลับ)" ให้เก็บไว้เอง ไม่ต้องแนบในรายงาน</p>
+        <button id="rs-export" class="btn btn-primary btn-sm" type="button">⬇ ดาวน์โหลด Excel ข้อมูลวิจัย</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    GAME24 ONLINE · TANTRARAK SCHOOL — เกมคณิตศาสตร์สำหรับนักเรียน ป.4–ม.6
+  </footer>
+
+  <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+  <script src="js/supabaseClient.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/auth.js?v=6"></script>
+  <script src="js/admin.js?v=3"></script>
+  <script src="js/research-admin.js?v=1"></script>
+  <script>
+    UI24.initNav();
+    Auth24.renderNavAuthState();
+
+    (async () => {
+      const user = await Admin24.guardAdminPage(document.getElementById('admin-gate'), document.getElementById('admin-panel'));
+      if (!user) return;
+
+      const $ = id => document.getElementById(id);
+      const esc = s => UI24.escapeHtml(s == null ? '' : String(s));
+      let config = await Research24.getConfig();
+      let draft = null;
+
+      // ---------- 1. settings ----------
+      const classes = (await Admin24.listClassrooms()).filter(c => /^G\.\d+\/\d+$/.test(c));
+      $('rs-classes').innerHTML = classes.length
+        ? classes.map(c => `<label><input type="checkbox" value="${esc(c)}"${config.classrooms.includes(c) ? ' checked' : ''}> ${esc(c)}</label>`).join('')
+        : 'ไม่พบห้อง';
+      $('rs-sitting').value = String(config.sitting_no);
+      $('rs-time').value = config.time_per_item;
+
+      function renderStatus() {
+        $('rs-status').textContent = config.is_open ? `เปิด · ครั้งที่ ${config.sitting_no}` : 'ปิด';
+        $('rs-status').className = `rs-status ${config.is_open ? 'open' : 'closed'}`;
+        $('rs-toggle').textContent = config.is_open ? 'ปิดไม่ให้ทำ' : 'เปิดให้ทำ';
+      }
+      renderStatus();
+
+      const readForm = () => ({
+        classrooms: [...document.querySelectorAll('#rs-classes input:checked')].map(i => i.value),
+        sitting_no: parseInt($('rs-sitting').value, 10),
+        time_per_item: Math.max(0, Math.min(600, parseInt($('rs-time').value, 10) || 0))
+      });
+
+      async function save(patch, msg) {
+        try {
+          await Research24.saveConfig(patch);
+          config = await Research24.getConfig();
+          renderStatus();
+          loadProgress();
+          if (msg) alert(msg);
+        } catch (e) {
+          console.error(e);
+          alert('บันทึกไม่สำเร็จ');
+        }
+      }
+
+      $('rs-save').addEventListener('click', () => save(readForm(), 'บันทึกแล้ว'));
+      $('rs-toggle').addEventListener('click', async () => {
+        const form = readForm();
+        if (!config.is_open) {
+          if (!form.classrooms.length) return alert('เลือกห้องวิจัยก่อน');
+          if (!(await Research24.getItems()).length) return alert('สร้างชุดโจทย์ก่อน (ข้อ 2)');
+          if (!confirm(`เปิดให้ ${form.classrooms.join(', ')} ทำครั้งที่ ${form.sitting_no}?`)) return;
+        }
+        save({ ...form, is_open: !config.is_open });
+      });
+
+      // ---------- 2. items ----------
+      async function renderItems(list, saved) {
+        const diff = await Research24.getDifficultyMap();
+        const counts = { easy: 0, medium: 0, hard: 0 };
+        $('rs-items').innerHTML = list.map((it, i) => {
+          const d = diff.get(Research24.sortKey(it.numbers)) || {};
+          counts[d.difficulty] = (counts[d.difficulty] || 0) + 1;
+          return `<div class="rs-item rs-${d.difficulty}"><small>ข้อ ${i + 1}</small><b>${it.numbers.join(' ')}</b>
+            <small>${Research24.DIFF_TH[d.difficulty] || ''} · ${d.solution_count ?? '?'} วิธี</small></div>`;
+        }).join('');
+        $('rs-items-note').textContent = list.length
+          ? `${saved ? 'ชุดที่ใช้อยู่' : 'ยังไม่ได้บันทึก'} · ${list.length} ข้อ (ง่าย ${counts.easy} · ปานกลาง ${counts.medium} · ยาก ${counts.hard})`
+          : 'ยังไม่มีชุดโจทย์';
+        $('rs-save-items').classList.toggle('hidden', saved);
+      }
+      renderItems(await Research24.getItems(), true);
+
+      $('rs-generate').addEventListener('click', async () => {
+        const n = Math.max(3, Math.min(30, parseInt($('rs-count').value, 10) || 15));
+        draft = await Research24.generateItems(n);
+        renderItems(draft, false);
+      });
+      $('rs-save-items').addEventListener('click', async () => {
+        if (!draft) return;
+        try {
+          const r = await Research24.saveItems(draft);
+          if (!r.ok) return alert(r.message);
+          draft = null;
+          renderItems(await Research24.getItems(), true);
+        } catch (e) {
+          console.error(e);
+          alert('บันทึกชุดโจทย์ไม่สำเร็จ');
+        }
+      });
+
+      // ---------- 3. progress ----------
+      async function loadProgress() {
+        $('rs-progress-note').textContent = 'กำลังโหลด...';
+        const total = (await Research24.getItems()).length;
+        const rows = await Research24.loadProgress(config.classrooms);
+        const cell = (r, n) => {
+          const s = r.sittings[n];
+          if (!s) return '<td class="num">-</td>';
+          const label = s.answered >= total ? `${s.correct}/${total}` : `ทำ ${s.answered}/${total}`;
+          return `<td class="num">${label} <button class="rs-reset" data-user="${r.id}" data-sitting="${n}" data-name="${esc(r.name)}">ล้าง</button></td>`;
+        };
+        $('rs-progress').innerHTML =
+          '<tr><th>รหัส</th><th>ห้อง</th><th>ชื่อ</th><th>ครั้งที่ 1</th><th>ครั้งที่ 2</th><th>ครั้งที่ 3</th></tr>' +
+          rows.map(r => `<tr><td>${r.code}</td><td>${esc(r.classroom)}</td><td>${esc(r.name)}</td>${cell(r, 1)}${cell(r, 2)}${cell(r, 3)}</tr>`).join('');
+        const done = rows.filter(r => (r.sittings[config.sitting_no] || {}).answered >= total).length;
+        $('rs-progress-note').textContent = rows.length
+          ? `${rows.length} คน · ครั้งที่ ${config.sitting_no} ทำครบแล้ว ${done} คน`
+          : 'ยังไม่ได้เลือกห้องวิจัย';
+      }
+      $('rs-refresh').addEventListener('click', loadProgress);
+      $('rs-progress').addEventListener('click', async e => {
+        const b = e.target.closest('.rs-reset');
+        if (!b) return;
+        if (!confirm(`ล้างคำตอบครั้งที่ ${b.dataset.sitting} ของ ${b.dataset.name} ให้ทำใหม่?`)) return;
+        try {
+          await Research24.resetSitting(b.dataset.user, parseInt(b.dataset.sitting, 10));
+          loadProgress();
+        } catch (err) {
+          console.error(err);
+          alert('ล้างไม่สำเร็จ');
+        }
+      });
+      loadProgress();
+
+      // ---------- 4. export ----------
+      $('rs-export').addEventListener('click', async () => {
+        const btn = $('rs-export');
+        const label = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'กำลังเตรียมไฟล์...';
+        try {
+          const n = await Research24.exportResearchXlsx(config.classrooms);
+          if (!n) alert('ยังไม่ได้เลือกห้องวิจัย');
+        } catch (e) {
+          console.error(e);
+          alert('ดาวน์โหลดไม่สำเร็จ');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = label;
+        }
+      });
+    })();
+  </script>
+  <script src="js/pixel-fx.js?v=3" defer></script>
+</body>
+</html>

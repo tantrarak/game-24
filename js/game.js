@@ -228,7 +228,9 @@
 
       this.updateStatsUI();
 
-      if (this.mode === 'challenge') {
+      if (this.mode === 'test') {
+        await this.nextTestItem();
+      } else if (this.mode === 'challenge') {
         await this.createServerRow();
         if (!this.serverRowId) {
           alert('เริ่มเกมไม่สำเร็จ (อาจถูกจำกัดความถี่การเริ่มเกมใหม่ ลองอีกครั้งในอีกสักครู่)');
@@ -308,6 +310,76 @@
         this.running = true;
         if (this.el.timerWrap) this.el.timerWrap.classList.add('hidden');
       }
+    }
+
+    // ---------- Research test (test.html) ----------
+    // The standard puzzle set: research-test issues one item at a time
+    // and records each answer server-side. One try per item and no
+    // right/wrong feedback until the end — it's a measurement.
+    async nextTestItem() {
+      this.tokens = [];
+      this.state = 'operand';
+      this.parenDepth = 0;
+      this.cards = [];
+      this.currentAnswerId = null;
+      this.hideResult();
+      this.renderCards();
+      this.renderExpression();
+      this.updateButtonStates();
+
+      const result = await this.callEdgeFunction('research-test', { action: 'next' });
+      if (!result || result.error) {
+        console.error('[GAME24] research-test next failed', result && result.error);
+        UI24.popFeedback(this.el.feedbackContainer, 'โหลดโจทย์ไม่สำเร็จ กำลังลองใหม่...', 'wrong');
+        setTimeout(() => this.nextTestItem(), 2000);
+        return;
+      }
+      if (result.done) {
+        this.finishTest(result);
+        return;
+      }
+
+      this.currentAnswerId = result.answerId;
+      this.cards = result.numbers.map(v => ({ value: v, used: false }));
+      if (this.el.levelLabel) this.el.levelLabel.textContent = `ข้อ ${result.itemNo} / ${result.total}`;
+      this.renderCards();
+      this.renderExpression();
+      this.updateButtonStates();
+      if (result.timeSeconds > 0) {
+        this.resetQuestionTimer(result.timeSeconds * 1000);
+      } else {
+        this.stopQuestionTimer();
+        this.running = true;
+        if (this.el.timerWrap) this.el.timerWrap.classList.add('hidden');
+      }
+    }
+
+    // skip = true for SKIP and for time up (the server tells the two
+    // apart by the clock).
+    async answerTestItem(skip) {
+      if (this.locked || !this.currentAnswerId) return;
+      this.locked = true;
+      this.el.submitBtn.disabled = true;
+      this.stopQuestionTimer();
+      const payload = { action: 'answer', answerId: this.currentAnswerId };
+      if (skip) payload.skip = true;
+      else payload.tokens = this.tokens.map(t => ({ type: t.type, value: t.value }));
+      const result = await this.callEdgeFunction('research-test', payload);
+      this.locked = false;
+      if (result && result.error && result.error !== 'already answered') {
+        console.error('[GAME24] research-test answer failed', result.error);
+      }
+      UI24.popFeedback(this.el.feedbackContainer, skip ? 'ข้ามข้อนี้' : '✓ บันทึกคำตอบแล้ว', 'correct');
+      setTimeout(() => this.nextTestItem(), 600);
+    }
+
+    finishTest(result) {
+      this.running = false;
+      this.stopQuestionTimer();
+      if (global.Sound24) Sound24.complete();
+      this.el.gamePanel.classList.add('hidden');
+      this.el.completePanel.classList.remove('hidden');
+      if (this.el.finalCorrect) this.el.finalCorrect.textContent = `${result.correct} / ${result.total}`;
     }
 
     async callEdgeFunction(name, body) {
@@ -542,6 +614,11 @@
       if (this.el.submitBtn.disabled) return;
       const exprText = this.expressionText();
 
+      if (this.mode === 'test') {
+        await this.answerTestItem(false);
+        return;
+      }
+
       if (this.mode === 'practice') {
         let result = null;
         try {
@@ -677,6 +754,10 @@
     }
 
     skip() {
+      if (this.mode === 'test') {
+        this.answerTestItem(true);
+        return;
+      }
       this.wrongCount++;
       this.streak = 0;
       this.updateStatsUI();
@@ -748,6 +829,12 @@
     }
 
     timeUp() {
+      if (this.mode === 'test') {
+        // a test item running out of time just moves on to the next one
+        UI24.popFeedback(this.el.feedbackContainer, '⏰ หมดเวลาข้อนี้', 'wrong');
+        this.answerTestItem(true);
+        return;
+      }
       this.running = false;
       this.wrongCount++;
       if (global.Sound24) Sound24.wrong();

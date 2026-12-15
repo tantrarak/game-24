@@ -58,6 +58,7 @@
         <button class="level-btn" data-level="8"><span class="lv-num">8</span><span class="lv-name">Grandmaster</span><span class="lv-time">18 วิ/ข้อ</span><span class="lv-mult">×2.6</span></button>
         <button class="level-btn" data-level="9"><span class="lv-num">9</span><span class="lv-name">Legend</span><span class="lv-time">12 วิ/ข้อ</span><span class="lv-mult">×3.0</span></button>
       </div>
+      <a id="test-banner" href="test" class="btn btn-primary hidden" style="display:block; margin:14px auto 0; max-width:420px;">📝 มีด่านพิเศษรอเธออยู่ กดเพื่อทำ</a>
       <div id="level-progress" class="level-progress"></div>
       <div class="panel-actions">
         <button id="start-game-btn" class="btn btn-primary">เริ่มท้าทาย</button>
@@ -149,7 +150,7 @@
   <script src="js/ui.js"></script>
   <script src="js/auth.js?v=6"></script>
   <script src="js/sound.js"></script>
-  <script src="js/game.js?v=8"></script>
+  <script src="js/game.js?v=9"></script>
   <script>
     (async () => {
       const overlay = document.getElementById('auth-gate-overlay');
@@ -165,6 +166,18 @@
       Auth24.renderNavAuthState();
       const game = new Game24({ mode: 'challenge' });
       game.init();
+
+      // Research test waiting for this student's class? (test.html checks
+      // the details — this is only the pointer to it.)
+      if (user && user.profile) {
+        const { data: rc } = await sb.from('research_config').select('is_open, classrooms').eq('id', true).maybeSingle();
+        if (rc && rc.is_open && rc.classrooms.includes(user.profile.classroom)) {
+          const s = await game.callEdgeFunction('research-test', { action: 'status' });
+          if (s && !s.error && s.eligible && s.open && s.total && !s.done) {
+            document.getElementById('test-banner').classList.remove('hidden');
+          }
+        }
+      }
     })();
   </script>
   <script src="js/pixel-fx.js?v=3" defer></script>
