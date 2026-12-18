@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Mitr:wght@400;500;600&family=Prompt:wght@400;600&display=swap">
-<link rel="stylesheet" href="css/style.css?v=2">
+<link rel="stylesheet" href="css/style.css?v=3">
 <link rel="stylesheet" href="css/responsive.css?v=2">
 <link rel="stylesheet" href="css/fantasy.css?v=5">
 <link rel="stylesheet" href="css/jewel.css?v=13">
@@ -78,7 +78,7 @@
   <script src="js/supabaseClient.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/auth.js?v=6"></script>
-  <script src="js/leaderboard.js?v=2"></script>
+  <script src="js/leaderboard.js?v=3"></script>
   <script>
     UI24.initNav();
     Auth24.renderNavAuthState();
@@ -90,12 +90,14 @@
       sourceNoteEl.textContent = '* คะแนนคือผลรวมสะสมจากทุกรอบที่เล่นในซีซันนี้ อัปเดตแบบเรียลไทม์ระหว่างเล่น ไม่ต้องรอจบเกม';
     }
 
+    let loadSeq = 0;
     async function load() {
-      const rows = await Leaderboard24.fetchLeaderboard({
-        grade: filterEl.value,
-        classroom: classroomEl.value.trim()
-      });
-      Leaderboard24.renderLeaderboard(listEl, rows);
+      const seq = ++loadSeq;
+      const grade = filterEl.value;
+      const classroom = classroomEl.value.trim();
+      const rows = await Leaderboard24.fetchLeaderboard({ grade, classroom });
+      if (seq !== loadSeq) return; // a newer request already answered
+      Leaderboard24.renderLeaderboard(listEl, rows, `${grade}|${classroom}`);
     }
 
     filterEl.addEventListener('change', load);

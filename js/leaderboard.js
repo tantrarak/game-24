@@ -52,6 +52,7 @@
       return [];
     }
     return data.map(row => ({
+      id: row.user_id,
       name: row.name,
       grade: row.grade,
       classroom: row.classroom,
@@ -64,51 +65,103 @@
   const prefersReducedMotion = () =>
     global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  function animateCount(el, target, duration = 700) {
-    if (prefersReducedMotion() || target === 0) {
-      el.textContent = target.toLocaleString();
+  // Counts from `from` to `to`. A fresh row counts up from 0; a live
+  // update only rolls the difference, so nothing jumps back to zero.
+  function animateCount(el, to, from = 0, duration = 700) {
+    if (el._raf) cancelAnimationFrame(el._raf);
+    if (prefersReducedMotion() || to === from) {
+      el.textContent = to.toLocaleString();
       return;
     }
     const start = performance.now();
     function tick(now) {
       const progress = Math.min(1, (now - start) / duration);
       const eased = 1 - Math.pow(1 - progress, 3); // ease-out cubic
-      el.textContent = Math.round(target * eased).toLocaleString();
-      if (progress < 1) requestAnimationFrame(tick);
+      el.textContent = Math.round(from + (to - from) * eased).toLocaleString();
+      if (progress < 1) el._raf = requestAnimationFrame(tick);
     }
-    requestAnimationFrame(tick);
+    el._raf = requestAnimationFrame(tick);
   }
 
-  function renderLeaderboard(container, rows) {
-    const isFirstRender = container.children.length === 0;
-    if (!isFirstRender) container.classList.add('leaderboard-fading');
+  const rowKey = row => row.id || `${row.name}|${row.classroom}`;
+  const medal = rank => (rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : String(rank));
 
-    setTimeout(() => {
+  function buildRow(row) {
+    const el = document.createElement('div');
+    el.dataset.key = rowKey(row);
+    el.innerHTML = `
+      <div class="rank"></div>
+      <div>
+        <div class="rank-name"><span class="rank-level"></span><span class="rank-name-text"></span></div>
+        <div class="rank-class"></div>
+      </div>
+      <div class="rank-score">0</div>
+    `;
+    el._score = 0;
+    return el;
+  }
+
+  function fillRow(el, row, rank) {
+    el.className = `rank-row${rank <= 3 ? ` top-${rank}` : ''}`;
+    el.querySelector('.rank').textContent = medal(rank);
+    el.querySelector('.rank-level').textContent = `LV.${Number(row.level) || 1}`;
+    el.querySelector('.rank-name-text').textContent = row.name;
+    el.querySelector('.rank-class').textContent = `${row.classroom || ''} · ${row.school || ''}`;
+  }
+
+  // view: a string naming the current filter. Same view → update rows in
+  // place (no fade, no rebuild); new view → rebuild with the entry animation.
+  function renderLeaderboard(container, rows, view = '') {
+    const signature = JSON.stringify(rows.map(r => [rowKey(r), r.score, r.level, r.name, r.classroom]));
+    if (container._view === view && container._signature === signature) return; // nothing changed
+    const sameView = container._view === view && container._signature !== undefined;
+    container._view = view;
+    container._signature = signature;
+
+    if (!rows.length) {
+      container.innerHTML = '<p class="leaderboard-note">ยังไม่มีข้อมูลผู้เล่นในระดับชั้นนี้</p>';
+      return;
+    }
+
+    if (!sameView) {
       container.innerHTML = '';
-      container.classList.remove('leaderboard-fading');
-
-      if (!rows.length) {
-        container.innerHTML = '<p class="leaderboard-note">ยังไม่มีข้อมูลผู้เล่นในระดับชั้นนี้</p>';
-        return;
-      }
-
       rows.forEach((row, idx) => {
-        const rank = idx + 1;
-        const el = document.createElement('div');
-        el.className = `rank-row rank-enter${rank <= 3 ? ` top-${rank}` : ''}`;
+        const el = buildRow(row);
+        fillRow(el, row, idx + 1);
+        el.classList.add('rank-enter');
         el.style.animationDelay = `${Math.min(idx, 12) * 45}ms`;
-        el.innerHTML = `
-          <div class="rank">${rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : rank}</div>
-          <div>
-            <div class="rank-name"><span class="rank-level">LV.${Number(row.level) || 1}</span>${UI24.escapeHtml(row.name)}</div>
-            <div class="rank-class">${UI24.escapeHtml(row.classroom)} · ${UI24.escapeHtml(row.school)}</div>
-          </div>
-          <div class="rank-score">0</div>
-        `;
         container.appendChild(el);
         animateCount(el.querySelector('.rank-score'), row.score);
+        el._score = row.score;
       });
-    }, isFirstRender ? 0 : 120);
+      return;
+    }
+
+    // Live update: reuse each player's row, move it into its new place,
+    // and only touch what changed.
+    const existing = new Map();
+    container.querySelectorAll('.rank-row').forEach(el => existing.set(el.dataset.key, el));
+    container.querySelectorAll('.leaderboard-note').forEach(el => el.remove());
+    const keep = new Set();
+    rows.forEach((row, idx) => {
+      const key = rowKey(row);
+      keep.add(key);
+      let el = existing.get(key);
+      const isNew = !el;
+      if (isNew) el = buildRow(row);
+      fillRow(el, row, idx + 1);
+      if (container.children[idx] !== el) container.insertBefore(el, container.children[idx] || null);
+      if (el._score !== row.score) {
+        animateCount(el.querySelector('.rank-score'), row.score, el._score);
+        if (!isNew) {
+          el.classList.remove('rank-bump');
+          void el.offsetWidth; // restart the highlight
+          el.classList.add('rank-bump');
+        }
+        el._score = row.score;
+      }
+    });
+    existing.forEach((el, key) => { if (!keep.has(key)) el.remove(); });
   }
 
   global.Leaderboard24 = { SCHOOL_NAME, fetchLeaderboard, renderLeaderboard };

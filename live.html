@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>สถานะผู้เล่น — GAME24 ONLINE</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/png" href="assets/favicon-32.png?v=3">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Mitr:wght@400;500;600&family=Prompt:wght@400;600&display=swap">
+<link rel="stylesheet" href="css/style.css?v=3">
+<link rel="stylesheet" href="css/responsive.css?v=2">
+<link rel="stylesheet" href="css/fantasy.css?v=5">
+<link rel="stylesheet" href="css/jewel.css?v=13">
+<style>
+  .lv-stats { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+  .lv-stat { border: 1px solid rgba(255,255,255,.2); border-radius: 12px; padding: 10px 16px; min-width: 130px; }
+  .lv-stat b { display: block; font-size: 1.8rem; line-height: 1.1; }
+  .lv-stat small { opacity: .8; }
+  .lv-toolbar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-bottom: 12px; }
+  .lv-classes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .lv-chip { border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 3px 12px; font-size: .88rem; background: none; color: inherit; cursor: pointer; }
+  .lv-chip.active { background: rgba(255,215,90,.25); border-color: rgba(255,215,90,.8); }
+  .lv-table-wrap { overflow-x: auto; }
+  .lv-table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+  .lv-table th, .lv-table td { padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,.15); text-align: left; white-space: nowrap; }
+  .lv-table td.num { text-align: center; }
+  .lv-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+  .lv-on .lv-dot { background: #3fdc6a; box-shadow: 0 0 8px #3fdc6a; }
+  .lv-idle .lv-dot { background: #e0b030; }
+  .lv-off { opacity: .55; }
+  .lv-off .lv-dot { background: #888; }
+  .lv-empty { opacity: .8; padding: 18px 4px; }
+  .lv-note { opacity: .75; font-size: .85rem; margin-top: 12px; }
+</style>
+</head>
+<body>
+  <nav class="site-nav">
+    <div class="nav-inner">
+      <a href="./" class="brand"><img src="assets/logo-64.png?v=3" alt="TANTRARAK SCHOOL" class="brand-logo"><span class="brand-textstack"><span class="brand-title">GAME<span>24</span></span><span class="brand-subtitle">TANTRARAK SCHOOL</span></span></a>
+      <button class="nav-toggle" aria-label="เมนู"><span></span><span></span><span></span></button>
+      <ul class="nav-menu">
+        <li><a href="./">หน้าหลัก</a></li>
+        <li><a href="admin">ADMIN</a></li>
+        <li><a href="live" class="active">สถานะผู้เล่น</a></li>
+        <li><a href="ranking">LEADERBOARD</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <main class="container" style="padding-top:40px; padding-bottom:60px;">
+    <h1 class="section-title shimmer-text" style="text-align:left; margin-bottom:4px;">สถานะผู้เล่น</h1>
+    <p class="section-sub" style="text-align:left; margin-bottom:24px;">ใครกำลังเล่นโหมด CHALLENGE อยู่ตอนนี้ · อัปเดตอัตโนมัติทุก 5 วินาที</p>
+
+    <div id="admin-gate" class="auth-note hidden" style="max-width:520px;"></div>
+
+    <section id="admin-panel" class="panel hidden">
+      <div class="lv-stats">
+        <div class="lv-stat"><b id="st-on">0</b><small>🟢 กำลังเล่น</small></div>
+        <div class="lv-stat"><b id="st-idle">0</b><small>🟡 เพิ่งเล่น (ใน 5 นาที)</small></div>
+        <div class="lv-stat"><b id="st-today">0</b><small>เล่นวันนี้ (คน)</small></div>
+        <div class="lv-stat"><b id="st-games">0</b><small>เกมวันนี้</small></div>
+      </div>
+
+      <div class="lv-toolbar">
+        <label><input type="checkbox" id="show-off"> แสดงคนที่ออกไปแล้ว (ใน 30 นาที)</label>
+        <span class="lv-note" id="updated-at" style="margin:0;"></span>
+      </div>
+      <div class="lv-classes" id="class-chips"></div>
+
+      <div class="lv-table-wrap">
+        <table class="lv-table">
+          <thead>
+            <tr><th>สถานะ</th><th>ชื่อ</th><th>ห้อง</th><th>เลเวล</th><th>คะแนนเกมนี้</th><th>ถูก / ผิด</th><th>เริ่มเกม</th><th>ล่าสุด</th></tr>
+          </thead>
+          <tbody id="live-body"></tbody>
+        </table>
+      </div>
+      <p class="lv-empty hidden" id="live-empty">ตอนนี้ยังไม่มีใครเล่น</p>
+      <p class="lv-note">* นับจากโหมด CHALLENGE เท่านั้น (โหมด PRACTICE ไม่ได้บันทึกลงระบบ) · "กำลังเล่น" = มีการรับโจทย์หรือส่งคำตอบภายใน 90 วินาที · ไม่รวมบัญชีแอดมิน</p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    GAME24 ONLINE · TANTRARAK SCHOOL
+  </footer>
+
+  <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+  <script src="js/supabaseClient.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/auth.js?v=6"></script>
+  <script src="js/admin.js?v=3"></script>
+  <script>
+    UI24.initNav();
+    Auth24.renderNavAuthState();
+
+    (async () => {
+      const user = await Admin24.guardAdminPage(document.getElementById('admin-gate'), document.getElementById('admin-panel'));
+      if (!user) return;
+
+      const $ = id => document.getElementById(id);
+      const esc = s => UI24.escapeHtml(s == null ? '' : String(s));
+      const ON_SEC = 90, IDLE_SEC = 300, WINDOW_MIN = 30;
+      const profileCache = new Map();
+      let classFilter = '';
+      let busy = false;
+
+      const hhmm = t => new Date(t).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' });
+      function ago(sec) {
+        if (sec < 60) return `${Math.max(0, Math.round(sec))} วินาทีที่แล้ว`;
+        return `${Math.round(sec / 60)} นาทีที่แล้ว`;
+      }
+      function bangkokMidnightIso() {
+        const ymd = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' }); // YYYY-MM-DD
+        return new Date(`${ymd}T00:00:00+07:00`).toISOString();
+      }
+
+      async function loadProfiles(ids) {
+        const missing = ids.filter(id => !profileCache.has(id));
+        for (let i = 0; i < missing.length; i += 100) {
+          const { data, error } = await sb.from('profiles').select('id, name, classroom, is_admin').in('id', missing.slice(i, i + 100));
+          if (error) throw error;
+          data.forEach(p => profileCache.set(p.id, p));
+        }
+      }
+
+      async function fetchToday() {
+        const since = bangkokMidnightIso();
+        const players = new Set();
+        let games = 0;
+        for (let from = 0; ; from += 1000) {
+          const { data, error } = await sb.from('scores').select('user_id').gte('created_at', since).range(from, from + 999);
+          if (error) throw error;
+          data.forEach(r => players.add(r.user_id));
+          games += data.length;
+          if (data.length < 1000) break;
+        }
+        return { players, games };
+      }
+
+      async function refresh() {
+        if (busy || document.hidden) return;
+        busy = true;
+        try {
+          const since = new Date(Date.now() - WINDOW_MIN * 60000).toISOString();
+          const { data: rounds, error } = await sb.from('rounds')
+            .select('user_id, session_id, level, created_at, answered_at')
+            .gte('created_at', since)
+            .order('created_at', { ascending: false })
+            .limit(3000);
+          if (error) throw error;
+
+          // newest round per player decides their current game
+          const byUser = new Map();
+          for (const r of rounds) {
+            const last = Math.max(Date.parse(r.created_at), r.answered_at ? Date.parse(r.answered_at) : 0);
+            const cur = byUser.get(r.user_id);
+            if (!cur) byUser.set(r.user_id, { user_id: r.user_id, session_id: r.session_id, level: r.level, last });
+            else if (last > cur.last) cur.last = last;
+          }
+          const userIds = [...byUser.keys()];
+          const sessionIds = [...new Set([...byUser.values()].map(p => p.session_id))];
+
+          const [today] = await Promise.all([
+            fetchToday(),
+            loadProfiles(userIds),
+            (async () => {
+              for (let i = 0; i < sessionIds.length; i += 100) {
+                const { data, error: e } = await sb.from('scores')
+                  .select('id, score, correct, wrong, created_at').in('id', sessionIds.slice(i, i + 100));
+                if (e) throw e;
+                data.forEach(s => { for (const p of byUser.values()) if (p.session_id === s.id) p.game = s; });
+              }
+            })()
+          ]);
+
+          const now = Date.now();
+          const players = [...byUser.values()]
+            .map(p => ({ ...p, profile: profileCache.get(p.user_id) || {}, sec: (now - p.last) / 1000 }))
+            .filter(p => !p.profile.is_admin);
+          players.forEach(p => { p.state = p.sec <= ON_SEC ? 'on' : p.sec <= IDLE_SEC ? 'idle' : 'off'; });
+
+          $('st-on').textContent = players.filter(p => p.state === 'on').length;
+          $('st-idle').textContent = players.filter(p => p.state === 'idle').length;
+          const adminIds = new Set([...profileCache.values()].filter(p => p.is_admin).map(p => p.id));
+          $('st-today').textContent = [...today.players].filter(id => !adminIds.has(id)).length;
+          $('st-games').textContent = today.games;
+
+          const showOff = $('show-off').checked;
+          const visible = players.filter(p => showOff || p.state !== 'off');
+
+          // class chips with live counts
+          const counts = new Map();
+          visible.forEach(p => { const c = p.profile.classroom || '-'; counts.set(c, (counts.get(c) || 0) + 1); });
+          const classes = [...counts.keys()].sort((a, b) => a.localeCompare(b, 'th', { numeric: true }));
+          if (classFilter && !counts.has(classFilter)) classFilter = '';
+          $('class-chips').innerHTML = classes.length
+            ? [`<button class="lv-chip${classFilter ? '' : ' active'}" data-class="">ทุกห้อง (${visible.length})</button>`]
+                .concat(classes.map(c => `<button class="lv-chip${c === classFilter ? ' active' : ''}" data-class="${esc(c)}">${esc(c)} (${counts.get(c)})</button>`)).join('')
+            : '';
+
+          const order = { on: 0, idle: 1, off: 2 };
+          const rows = visible
+            .filter(p => !classFilter || (p.profile.classroom || '-') === classFilter)
+            .sort((a, b) => order[a.state] - order[b.state]
+              || String(a.profile.classroom || '').localeCompare(String(b.profile.classroom || ''), 'th', { numeric: true })
+              || String(a.profile.name || '').localeCompare(String(b.profile.name || ''), 'th'));
+
+          const label = { on: 'กำลังเล่น', idle: 'เพิ่งเล่น', off: 'ออกไปแล้ว' };
+          $('live-body').innerHTML = rows.map(p => {
+            const g = p.game || {};
+            return `<tr class="lv-${p.state}">
+              <td><span class="lv-dot"></span>${label[p.state]}</td>
+              <td>${esc(p.profile.name || '(ไม่ทราบชื่อ)')}</td>
+              <td>${esc(p.profile.classroom || '-')}</td>
+              <td class="num">LV.${p.level}</td>
+              <td class="num">${(g.score || 0).toLocaleString()}</td>
+              <td class="num">${g.correct || 0} / ${g.wrong || 0}</td>
+              <td>${g.created_at ? hhmm(g.created_at) : '-'}</td>
+              <td>${ago(p.sec)}</td>
+            </tr>`;
+          }).join('');
+          $('live-empty').classList.toggle('hidden', rows.length > 0);
+          $('updated-at').textContent = `อัปเดตล่าสุด ${new Date().toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok' })}`;
+        } catch (e) {
+          console.error('[GAME24] live refresh error', e);
+          $('updated-at').textContent = `โหลดข้อมูลไม่สำเร็จ: ${e.message || e} (จะลองใหม่อัตโนมัติ)`;
+        } finally {
+          busy = false;
+        }
+      }
+
+      $('class-chips').addEventListener('click', e => {
+        const btn = e.target.closest('.lv-chip');
+        if (!btn) return;
+        classFilter = btn.dataset.class;
+        refresh();
+      });
+      $('show-off').addEventListener('change', refresh);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+
+      refresh();
+      setInterval(refresh, 5000);
+    })();
+  </script>
+  <script src="js/pixel-fx.js?v=3" defer></script>
+</body>
+</html>

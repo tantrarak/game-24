@@ -821,6 +821,16 @@ a {
   animation: rank-enter-kf 0.45s ease both;
 }
 
+.rank-row.rank-bump {
+  animation: rank-bump-kf 1.2s ease;
+}
+
+@keyframes rank-bump-kf {
+  0% { box-shadow: 0 0 0 0 rgba(255, 215, 90, 0); }
+  20% { box-shadow: 0 0 0 3px rgba(255, 215, 90, 0.7); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 215, 90, 0); }
+}
+
 @keyframes rank-enter-kf {
   from { opacity: 0; transform: translateY(14px); }
   to { opacity: 1; transform: translateY(0); }
