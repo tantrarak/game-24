@@ -8,29 +8,31 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Mitr:wght@400;500;600&family=Prompt:wght@400;600&display=swap">
-<link rel="stylesheet" href="css/style.css?v=3">
+<link rel="stylesheet" href="css/style.css?v=4">
 <link rel="stylesheet" href="css/responsive.css?v=2">
 <link rel="stylesheet" href="css/fantasy.css?v=5">
 <link rel="stylesheet" href="css/jewel.css?v=13">
 <style>
-  .lv-stats { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
-  .lv-stat { border: 1px solid rgba(255,255,255,.2); border-radius: 12px; padding: 10px 16px; min-width: 130px; }
+  .lv-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 22px; }
+  .lv-stat { border: 1px solid rgba(255,255,255,.2); border-radius: 14px; padding: 14px 16px; text-align: center; background: rgba(0,0,0,.15); }
+  @media (max-width: 700px) { .lv-stats { grid-template-columns: repeat(2, 1fr); } }
   .lv-stat b { display: block; font-size: 1.8rem; line-height: 1.1; }
   .lv-stat small { opacity: .8; }
-  .lv-toolbar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-bottom: 12px; }
+  .lv-toolbar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
   .lv-classes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
   .lv-chip { border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 3px 12px; font-size: .88rem; background: none; color: inherit; cursor: pointer; }
   .lv-chip.active { background: rgba(255,215,90,.25); border-color: rgba(255,215,90,.8); }
   .lv-table-wrap { overflow-x: auto; }
   .lv-table { width: 100%; border-collapse: collapse; font-size: .95rem; }
   .lv-table th, .lv-table td { padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,.15); text-align: left; white-space: nowrap; }
-  .lv-table td.num { text-align: center; }
+  .lv-table td.num, .lv-table th.num { text-align: center; }
+  .lv-table th { opacity: .85; font-weight: 600; }
   .lv-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
   .lv-on .lv-dot { background: #3fdc6a; box-shadow: 0 0 8px #3fdc6a; }
   .lv-idle .lv-dot { background: #e0b030; }
   .lv-off { opacity: .55; }
   .lv-off .lv-dot { background: #888; }
-  .lv-empty { opacity: .8; padding: 18px 4px; }
+  .lv-empty { opacity: .8; padding: 22px 4px; text-align: center; }
   .lv-note { opacity: .75; font-size: .85rem; margin-top: 12px; }
   .lv-me td { background: rgba(255,215,90,.14); }
   .lv-me td:nth-child(2) { font-weight: 600; color: #ffe08a; }
@@ -76,7 +78,7 @@
       <div class="lv-table-wrap">
         <table class="lv-table">
           <thead>
-            <tr><th>สถานะ</th><th>ชื่อ</th><th>ห้อง</th><th>เลเวล</th><th>คะแนนเกมนี้</th><th>ถูก / ผิด</th><th>เริ่มเกม</th><th>ล่าสุด</th></tr>
+            <tr><th>สถานะ</th><th>ชื่อ</th><th>ห้อง</th><th class="num">เลเวล</th><th class="num">คะแนนเกมนี้</th><th class="num">ถูก / ผิด</th><th class="num">เริ่มเกม</th><th>ล่าสุด</th></tr>
           </thead>
           <tbody id="live-body"></tbody>
         </table>
@@ -166,7 +168,7 @@
               <td class="num">LV.${p.level}</td>
               <td class="num">${(p.game_score || 0).toLocaleString()}</td>
               <td class="num">${p.correct || 0} / ${p.wrong || 0}</td>
-              <td>${p.game_started_at ? hhmm(p.game_started_at) : '-'}</td>
+              <td class="num">${p.game_started_at ? hhmm(p.game_started_at) : '-'}</td>
               <td>${ago(p.sec)}</td>
             </tr>`).join('');
           $('live-empty').classList.toggle('hidden', rows.length > 0);

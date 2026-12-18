@@ -49,6 +49,17 @@ a {
   padding: 0 20px;
 }
 
+/* Inner spacing for framed panels on every page (game pages refine it
+   in game.css, which loads later). */
+.panel {
+  padding: 28px 32px;
+}
+@media (max-width: 560px) {
+  .panel {
+    padding: 22px 16px;
+  }
+}
+
 /* ---------- Nav ---------- */
 .site-nav {
   position: sticky;
