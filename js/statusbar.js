@@ -34,11 +34,19 @@
 
   StatusBar24.prototype.fetch = async function () {
     const uid = this.user.id;
+    // players active in the last ~90 s (needs the live_players function;
+    // if it isn't installed yet the bar simply leaves this part out)
+    const online = sb.rpc('live_players', { p_minutes: 2 }).then(({ data, error: e }) => {
+      if (e || !data) return null;
+      const now = Date.now();
+      return data.filter(p => (now - Date.parse(p.last_active)) / 1000 <= 90).length;
+    }, () => null);
+
     const { data: me, error } = await sb.from('leaderboard_view')
       .select('total_score, player_level, first_played_at, classroom')
       .eq('user_id', uid).maybeSingle();
     if (error) throw error;
-    if (!me) return { none: true };
+    if (!me) return { none: true, online: await online };
 
     const count = q => q.then(({ count: c, error: e }) => { if (e) throw e; return c || 0; });
     const head = () => sb.from('leaderboard_view').select('user_id', { count: 'exact', head: true });
@@ -53,7 +61,8 @@
       total: Number(me.total_score) || 0,
       level: Number(me.player_level) || 1,
       rank: aheadAll + 1, of: totalAll,
-      classroom: cls, classRank: aheadClass + 1, classOf: totalClass
+      classroom: cls, classRank: aheadClass + 1, classOf: totalClass,
+      online: await online
     };
   };
 
@@ -74,6 +83,9 @@
         <span class="sb-item"><small>คะแนนรวม</small><b class="sb-total">${info.total.toLocaleString()}</b></span>
         <span class="sb-item${up ? ' sb-up' : ''}"><small>อันดับโรงเรียน</small><b>#${info.rank}</b><small>/${info.of}</small>${up ? '<span class="sb-arrow">▲</span>' : ''}</span>
         ${info.classroom ? `<span class="sb-item"><small>อันดับห้อง ${esc(info.classroom)}</small><b>#${info.classRank}</b><small>/${info.classOf}</small></span>` : ''}`;
+    }
+    if (info && info.online != null) {
+      body += `<a class="sb-item sb-online" href="live" title="ดูว่าใครกำลังเล่น">👥 ออนไลน์ <b>${info.online}</b> คน</a>`;
     }
     this.el.className = `status-bar sb-${st.cls}`;
     this.el.innerHTML = `<span class="sb-state">${st.text}</span><span class="sb-name">${esc(name)}</span>${body}`;

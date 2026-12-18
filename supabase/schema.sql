@@ -695,3 +695,66 @@ create policy "admins can read puzzle_difficulty"
 --   update public.profiles set is_admin = true
 --   where id = (select id from auth.users where email = 'you@example.com');
 -- ============================================================
+
+-- ============================================================
+-- LIVE STATUS (2026-12-18)
+-- Public "who's playing now" page (live.html) and the online count in
+-- the CHALLENGE status bar. rounds stay admin-only; these functions hand
+-- out only what the public leaderboard already shows (name, class) plus
+-- the current game's level/score and when the player last did something.
+-- Admins and banned players are left out.
+-- ============================================================
+create index if not exists rounds_created_at_idx on public.rounds(created_at);
+
+create or replace function public.live_players(p_minutes int default 30)
+returns table (
+  name text,
+  classroom text,
+  level int,
+  game_score int,
+  correct int,
+  wrong int,
+  game_started_at timestamptz,
+  last_active timestamptz,
+  is_me boolean
+)
+language sql stable security definer set search_path = public
+as $$
+  with recent as (
+    select user_id, session_id, level, created_at,
+           greatest(created_at, coalesce(answered_at, created_at)) as act
+    from public.rounds
+    where created_at > now() - make_interval(mins => least(greatest(coalesce(p_minutes, 30), 1), 60))
+  ),
+  latest as (
+    select distinct on (user_id) user_id, session_id, level
+    from recent order by user_id, created_at desc
+  ),
+  act as (
+    select user_id, max(act) as last_active from recent group by user_id
+  )
+  select p.name, p.classroom, l.level, s.score, s.correct, s.wrong,
+         s.created_at, a.last_active, (l.user_id = auth.uid())
+  from latest l
+  join act a on a.user_id = l.user_id
+  join public.profiles p on p.id = l.user_id
+  join public.scores s on s.id = l.session_id
+  where not p.is_admin and not p.is_banned
+  order by a.last_active desc;
+$$;
+
+create or replace function public.live_today_counts()
+returns table (players int, games int)
+language sql stable security definer set search_path = public
+as $$
+  select count(distinct s.user_id)::int, count(*)::int
+  from public.scores s
+  join public.profiles p on p.id = s.user_id
+  where not p.is_admin
+    and s.created_at >= (date_trunc('day', now() at time zone 'Asia/Bangkok') at time zone 'Asia/Bangkok');
+$$;
+
+revoke all on function public.live_players(int) from public;
+revoke all on function public.live_today_counts() from public;
+grant execute on function public.live_players(int) to anon, authenticated;
+grant execute on function public.live_today_counts() to anon, authenticated;

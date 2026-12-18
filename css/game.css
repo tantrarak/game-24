@@ -499,6 +499,8 @@
 .status-bar .sb-item { display: inline-flex; align-items: baseline; gap: 4px; white-space: nowrap; }
 .status-bar .sb-item small { opacity: 0.7; font-size: 0.78rem; }
 .status-bar .sb-item b { font-size: 1.05rem; color: #ffe08a; }
+.status-bar .sb-online { margin-left: auto; color: inherit; text-decoration: none; padding: 2px 10px; border-radius: 999px; background: rgba(63, 220, 106, 0.15); }
+.status-bar .sb-online:hover { background: rgba(63, 220, 106, 0.3); }
 .status-bar .sb-muted { opacity: 0.75; white-space: normal; }
 .status-bar .sb-arrow { color: #3fdc6a; font-size: 0.8rem; animation: sb-up-kf 1.4s ease 2; }
 @keyframes sb-up-kf { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
