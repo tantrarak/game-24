@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Mitr:wght@400;500;600&family=Prompt:wght@400;600&display=swap">
 <link rel="stylesheet" href="css/style.css?v=2">
-<link rel="stylesheet" href="css/game.css?v=4">
+<link rel="stylesheet" href="css/game.css?v=5">
 <link rel="stylesheet" href="css/responsive.css?v=2">
 <link rel="stylesheet" href="css/fantasy.css?v=5">
 <link rel="stylesheet" href="css/jewel.css?v=13">
@@ -43,6 +43,7 @@
   </nav>
 
   <main class="game-wrap">
+    <div id="status-bar" class="status-bar hidden" aria-live="polite"></div>
     <section id="setup-panel" class="panel">
       <img src="assets/nav-icon-challenge.png?v=2" alt="" class="page-icon">
       <h2 class="shimmer-text">CHALLENGE MODE</h2>
@@ -151,6 +152,7 @@
   <script src="js/auth.js?v=6"></script>
   <script src="js/sound.js"></script>
   <script src="js/game.js?v=9"></script>
+  <script src="js/statusbar.js?v=1"></script>
   <script>
     (async () => {
       const overlay = document.getElementById('auth-gate-overlay');
@@ -166,6 +168,7 @@
       Auth24.renderNavAuthState();
       const game = new Game24({ mode: 'challenge' });
       game.init();
+      if (user) new StatusBar24(document.getElementById('status-bar'), user).start();
 
       // Research test waiting for this student's class? (test.html checks
       // the details — this is only the pointer to it.)

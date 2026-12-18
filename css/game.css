@@ -472,3 +472,37 @@
   justify-content: center;
   flex-wrap: wrap;
 }
+
+/* ---------- Player status bar (challenge) ---------- */
+.status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin: 0 0 14px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: rgba(10, 8, 30, 0.72);
+  border: 1px solid rgba(255, 215, 90, 0.35);
+  font-size: 0.92rem;
+  line-height: 1.2;
+}
+.status-bar .sb-state {
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.status-bar.sb-on .sb-state { background: rgba(63, 220, 106, 0.22); color: #9dffb8; }
+.status-bar.sb-done .sb-state { background: rgba(255, 215, 90, 0.2); color: #ffe08a; }
+.status-bar .sb-name { font-weight: 600; opacity: 0.9; }
+.status-bar .sb-item { display: inline-flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+.status-bar .sb-item small { opacity: 0.7; font-size: 0.78rem; }
+.status-bar .sb-item b { font-size: 1.05rem; color: #ffe08a; }
+.status-bar .sb-muted { opacity: 0.75; white-space: normal; }
+.status-bar .sb-arrow { color: #3fdc6a; font-size: 0.8rem; animation: sb-up-kf 1.4s ease 2; }
+@keyframes sb-up-kf { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+@media (max-width: 560px) {
+  .status-bar { font-size: 0.85rem; gap: 4px 10px; padding: 7px 10px; }
+  .status-bar .sb-name { display: none; }
+}
